@@ -38,7 +38,7 @@ Los comandos se aplican en la próxima corrida (hasta ~10-20 min; GitHub atrasa 
 - `bot.py` lee los comandos pendientes, revisa cada fuente y compara contra `state.json`.
 - La primera corrida de cada fuente solo guarda lo que hay, sin avisar.
 - Una línea nueva es candidata si menciona venta/entradas/gira y el artista (o la URL ya es del artista).
-- Con `GEMINI_API_KEY` (o `ANTHROPIC_API_KEY`), la IA decide si es oficial y nuevo según el contexto del watch. Modelos: variable `GEMINI_MODEL` (default `gemini-3.8-flash`) o `CLAUDE_MODEL` (default `claude-opus-5-5`). Probar la IA: `gh workflow run watch -f selftest=true`.
+- Con `GEMINI_API_KEY` (o `ANTHROPIC_API_KEY`), la IA decide si es oficial y nuevo según el contexto del watch. Modelos: variable `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) o `CLAUDE_MODEL` (default `claude-opus-5-5`). Probar la IA: `gh workflow run watch -f selftest=true`.
 - El workflow commitea `state.json` en cada cambio.
 
 ## Límites conocidos

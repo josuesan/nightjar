@@ -1,4 +1,4 @@
-# ticket-watch-bot
+# nightjar
 
 Bot de Telegram que vigila la venta de entradas y avisa solo cuando sale algo nuevo y oficial.
 Corre gratis cada ~10 min en GitHub Actions. **No compra**: te manda el enlace y compras tú.

@@ -363,7 +363,9 @@ def check_all(state):
 
 def main():
     if not TOKEN and not DRY_RUN:
-        sys.exit("Falta TELEGRAM_BOT_TOKEN")
+        # Exit cleanly so the cron doesn't fail every 10 min before setup is done.
+        print("Falta TELEGRAM_BOT_TOKEN; nada que hacer.")
+        return
     state = load_state()
     try:
         process_commands(state)

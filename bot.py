@@ -13,6 +13,7 @@ import re
 import sys
 import unicodedata
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from urllib.parse import quote_plus
 
 import requests
@@ -61,7 +62,7 @@ def line_hash(text):
 
 
 def news_url(query):
-    q = quote_plus(f'"{query}" entradas OR boletos OR gira OR tickets')
+    q = quote_plus(f'"{query}" entradas OR boletos OR tickets OR preventa OR ticketera OR Banesco')
     return f"https://news.google.com/rss/search?q={q}&hl=es-419&gl=VE&ceid=VE:es-419"
 
 
@@ -169,6 +170,7 @@ HELP = (
     "/watch <nombre> — vigilar un artista/evento (incluye noticias)\n"
     "/add <nombre> <url> — agregar una página a vigilar\n"
     "/list — ver lo que vigilo\n"
+    "/estado — confirmar que sigo vivo y cómo están las fuentes\n"
     "/contexto <nombre>: <texto> — lo que ya se sabe y tu objetivo de compra\n"
     "/stop <nombre> — dejar de vigilar\n\n"
     "Reviso cada ~10 min. Los comandos se aplican en la próxima revisión."
@@ -225,6 +227,18 @@ def handle_command(state, text):
             return "Uso: /contexto <nombre>: <texto>"
         watches[key]["context"] = ctx.strip()
         return f"Contexto de {watches[key]['name']} actualizado."
+
+    if cmd == "/estado":
+        if not watches:
+            return "Estoy vivo, pero no vigilo nada. Usa /watch <nombre>."
+        out = ["Estoy vivo y revisando. Sin novedades oficiales no te escribo."]
+        for w in watches.values():
+            srcs = w["sources"].values()
+            bad = [u for u, src in w["sources"].items() if src["errors"]]
+            out.append(f"• {w['name']}: {len(srcs) - len(bad)}/{len(srcs)} fuentes OK. "
+                       f"Último aviso: {w.get('last_alert') or 'ninguno todavía'}")
+            out.extend(f"   ⚠️ falla: {u}" for u in bad)
+        return "\n".join(out)
 
     if cmd == "/stop":
         key = slug(" ".join(args))
@@ -394,6 +408,7 @@ def check_source(watch, url, is_news):
     shown = candidates[:MAX_ALERT_LINES]
     body = summary or "\n".join(f"• {l['text']}" for l in shown)
     label = "Noticias" if is_news else url
+    watch["last_alert"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     head = "🔴 URGENTE" if urgent else "🚨"
     send(f"{head} {watch['name']}\n{body}\n\nFuente: {label}", button_url=shown[0]["link"])
 

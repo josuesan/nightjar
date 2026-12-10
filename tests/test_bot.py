@@ -112,3 +112,11 @@ def test_ai_failure_alerts_unfiltered(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     monkeypatch.setattr(bot.requests, "post", lambda url, **kw: R())
     assert bot.llm_filter({"name": "Rawayana"}, "https://a", [{"text": "t", "link": ""}]) == (True, False, None)
+
+
+def test_estado_reports_sources():
+    state = {"offset": 0, "watches": {"rawayana": {
+        "name": "Rawayana", "urls": [], "context": "",
+        "sources": {"https://a": {"errors": 0}, "https://b": {"errors": 3}}}}}
+    reply = bot.handle_command(state, "/estado")
+    assert "1/2 fuentes OK" in reply and "https://b" in reply and "ninguno" in reply

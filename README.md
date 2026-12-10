@@ -1,7 +1,7 @@
 # nightjar
 
 Bot de Telegram que vigila la venta de entradas y avisa solo cuando sale algo nuevo y oficial.
-Corre gratis cada ~10 min en GitHub Actions. **No compra**: te manda el enlace y compras tú.
+Corre gratis cada ~5 min en GitHub Actions. **No compra**: te manda el enlace y compras tú.
 
 ## Setup (10 min)
 
@@ -29,9 +29,9 @@ Corre gratis cada ~10 min en GitHub Actions. **No compra**: te manda el enlace y
 - `/watch <nombre>`: vigilar un artista o evento (incluye Google News)
 - `/add <nombre> <url>`: agregar una página
 - `/contexto <nombre>: <texto>`: lo que ya se sabe y tu objetivo de compra (cantidad, show, precio, tope, fila)
-- `/list`, `/stop <nombre>`
+- `/list`, `/estado`, `/stop <nombre>`
 
-Los comandos se aplican en la próxima corrida (hasta ~10-20 min; GitHub atrasa los cron).
+Los comandos se aplican en la próxima corrida (GitHub atrasa los cron: pueden tardar 5-30 min).
 
 ## Cómo funciona
 
@@ -43,7 +43,7 @@ Los comandos se aplican en la próxima corrida (hasta ~10-20 min; GitHub atrasa 
 
 ## Límites conocidos
 
-- X e Instagram no se pueden leer gratis sin login. Se cubren con Google News.
+- X, Instagram y Reddit piden login (probado): no se pueden leer gratis. Se cubren con Google News; para lo más rápido, activa las notificaciones de @rawayana y @concertsmusicve en tu teléfono.
 - rawayana.com y dondeeselafter.com se arman con JavaScript: el bot solo ve el HTML inicial.
 - mitickera.com bloquea bots (403); no está en la lista.
 - GitHub puede pausar los cron de un repo sin actividad en 60 días; te avisa por correo antes.

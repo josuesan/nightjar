@@ -22,6 +22,7 @@ STATE_FILE = os.environ.get("STATE_FILE", "state.json")
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", "claude-opus-5-5")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 
 UA = (
@@ -32,6 +33,12 @@ SALE_WORDS = [
     "entradas", "entrada", "boletos", "boleto", "tickets", "ticket", "preventa",
     "pre-venta", "venta", "comprar", "compra", "on sale", "presale", "agotado",
     "sold out", "gira", "tour", "concierto", "show", "fecha", "fechas", "estadio",
+]
+# News headlines need a sale word; "gira"/"concierto" alone is mostly noise.
+NEWS_SALE_WORDS = [
+    "entradas", "entrada", "boletos", "boleto", "tickets", "ticket", "preventa",
+    "pre-venta", "venta", "ticketera", "precios", "precio", "comprar", "on sale",
+    "presale", "agotado", "sold out",
 ]
 MAX_SEEN = 5000
 MAX_ALERT_LINES = 5
@@ -87,7 +94,8 @@ def contains_word(text_norm, word):
 
 def is_candidate(text, watch_name, source_url, is_news):
     t = norm(text)
-    has_sale = any(contains_word(t, w) for w in SALE_WORDS)
+    words = NEWS_SALE_WORDS if is_news else SALE_WORDS
+    has_sale = any(contains_word(t, w) for w in words)
     if not has_sale:
         return False
     # News search is already filtered by name; a page whose URL names the artist is too.
@@ -255,15 +263,22 @@ def fetch(url):
     return r.text
 
 
-def claude_filter(watch, url, lines):
-    """Returns (relevant, urgent, summary). Without an API key, every candidate is relevant."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        return True, False, None
-    import anthropic
+VERDICT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "relevant": {"type": "boolean"},
+        "urgent": {"type": "boolean"},
+        "summary": {"type": "string"},
+    },
+    "required": ["relevant", "urgent", "summary"],
+    "additionalProperties": False,
+}
 
+
+def build_prompt(watch, url, lines):
     listing = "\n".join(f"- {l['text']}" for l in lines)
     context = watch.get("context") or "(sin contexto previo)"
-    prompt = (
+    return (
         f"Vigilas la venta de entradas para: {watch['name']}.\n\n"
         f"Lo que ya se sabe y el objetivo de compra:\n{context}\n\n"
         f"Estas líneas aparecieron nuevas en {url}:\n{listing}\n\n"
@@ -275,8 +290,40 @@ def claude_filter(watch, url, lines):
         "Si algo parece reventa o estafa (reventa antes de la venta oficial, 'alquiler' de "
         "cuentas bancarias para preventas, enlaces o números no oficiales), adviértelo. "
         "Resume en español venezolano (ustedes, nunca vos), corto y directo: qué salió, "
-        "dónde, cuándo y qué zona entra en el rango de precio si hay precios."
+        "dónde, cuándo y qué zona entra en el rango de precio si hay precios.\n\n"
+        'Responde solo con JSON: {"relevant": bool, "urgent": bool, "summary": "texto"}'
     )
+
+
+def parse_verdict(text):
+    match = re.search(r"\{.*\}", text or "", re.S)
+    if not match:
+        return None
+    try:
+        data = json.loads(match.group(0))
+        return bool(data["relevant"]), bool(data.get("urgent", False)), str(data.get("summary", ""))
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return None
+
+
+def gemini_verdict(prompt):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }
+    r = requests.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=60)
+    if r.status_code != 200:
+        print(f"gemini error {r.status_code}: {r.text[:300]}", file=sys.stderr)
+        return None
+    data = r.json()
+    parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+    return parse_verdict("".join(p.get("text", "") for p in parts))
+
+
+def claude_verdict(prompt):
+    import anthropic
+
     client = anthropic.Anthropic()
     try:
         response = client.beta.messages.create(
@@ -286,36 +333,35 @@ def claude_filter(watch, url, lines):
             fallbacks="default",
             output_config={
                 "effort": "low",
-                "format": {
-                    "type": "json_schema",
-                    "schema": {
-                        "type": "object",
-                        "properties": {
-                            "relevant": {"type": "boolean"},
-                            "urgent": {"type": "boolean"},
-                            "summary": {"type": "string"},
-                        },
-                        "required": ["relevant", "urgent", "summary"],
-                        "additionalProperties": False,
-                    },
-                },
+                "format": {"type": "json_schema", "schema": VERDICT_SCHEMA},
             },
             messages=[{"role": "user", "content": prompt}],
         )
     except anthropic.APIStatusError as e:
-        print(f"claude error {e.status_code}: {e.message}; alerting without filter", file=sys.stderr)
-        return True, False, None
+        print(f"claude error {e.status_code}: {e.message}", file=sys.stderr)
+        return None
     except anthropic.APIConnectionError:
-        print("claude connection error; alerting without filter", file=sys.stderr)
-        return True, False, None
+        print("claude connection error", file=sys.stderr)
+        return None
     if response.stop_reason == "refusal":
-        return True, False, None
-    text = next((b.text for b in response.content if b.type == "text"), "")
+        return None
+    return parse_verdict(next((b.text for b in response.content if b.type == "text"), ""))
+
+
+def llm_filter(watch, url, lines):
+    """Returns (relevant, urgent, summary). With no AI key, or if the AI fails, alerts unfiltered."""
+    prompt = build_prompt(watch, url, lines)
+    verdict = None
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        return True, False, None
-    return bool(data["relevant"]), bool(data["urgent"]), data["summary"]
+        if os.environ.get("GEMINI_API_KEY"):
+            verdict = gemini_verdict(prompt)
+        elif os.environ.get("ANTHROPIC_API_KEY"):
+            verdict = claude_verdict(prompt)
+        else:
+            return True, False, None
+    except requests.RequestException as e:
+        print(f"ai request failed: {e}", file=sys.stderr)
+    return verdict or (True, False, None)
 
 
 def check_source(watch, url, is_news):
@@ -340,7 +386,7 @@ def check_source(watch, url, is_news):
     candidates = [l for l in fresh if is_candidate(l["text"], watch["name"], url, is_news)]
     if not candidates:
         return
-    relevant, urgent, summary = claude_filter(watch, url, candidates)
+    relevant, urgent, summary = llm_filter(watch, url, candidates)
     if not relevant:
         print(f"filtered {len(candidates)} lines from {url}")
         return
@@ -361,7 +407,21 @@ def check_all(state):
         watch["sources"] = {u: s for u, s in watch["sources"].items() if u in live}
 
 
+def selftest():
+    watch = {"name": "Rawayana", "context": "Shows el 2 y 3 de abril de 2027 en Caracas. Sin ticketera oficial aún."}
+    lines = [{"text": "Rawayana: entradas a la venta desde el lunes en Ticketmundo, desde 50$", "link": ""}]
+    provider = "gemini" if os.environ.get("GEMINI_API_KEY") else "claude" if os.environ.get("ANTHROPIC_API_KEY") else "none"
+    prompt = build_prompt(watch, "https://ejemplo.com", lines)
+    verdict = gemini_verdict(prompt) if provider == "gemini" else claude_verdict(prompt) if provider == "claude" else None
+    print(f"selftest provider={provider} verdict={verdict}")
+    if provider != "none" and verdict is None:
+        sys.exit(1)
+
+
 def main():
+    if os.environ.get("SELFTEST") == "1":
+        selftest()
+        return
     if not TOKEN and not DRY_RUN:
         # Exit cleanly so the cron doesn't fail every 10 min before setup is done.
         print("Falta TELEGRAM_BOT_TOKEN; nada que hacer.")

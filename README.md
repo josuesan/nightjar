@@ -19,9 +19,9 @@ Corre gratis cada ~10 min en GitHub Actions. **No compra**: te manda el enlace y
    ```bash
    gh secret set TELEGRAM_CHAT_ID
    ```
-5. Opcional pero recomendado: una API key de Claude filtra rumores y detecta lo URGENTE. Sin ella te llega cada titular nuevo con "entradas", "gira", etc.
+5. Opcional pero recomendado: una key de IA filtra rumores y detecta lo URGENTE. Gemini tiene capa gratis (aistudio.google.com → Get API key); también sirve una de Claude.
    ```bash
-   gh secret set ANTHROPIC_API_KEY
+   gh secret set GEMINI_API_KEY      # o ANTHROPIC_API_KEY
    ```
 
 ## Comandos
@@ -38,7 +38,7 @@ Los comandos se aplican en la próxima corrida (hasta ~10-20 min; GitHub atrasa 
 - `bot.py` lee los comandos pendientes, revisa cada fuente y compara contra `state.json`.
 - La primera corrida de cada fuente solo guarda lo que hay, sin avisar.
 - Una línea nueva es candidata si menciona venta/entradas/gira y el artista (o la URL ya es del artista).
-- Con `ANTHROPIC_API_KEY`, Claude decide si es oficial y nuevo según el contexto del watch. Modelo: `CLAUDE_MODEL` (default `claude-opus-5-5`).
+- Con `GEMINI_API_KEY` (o `ANTHROPIC_API_KEY`), la IA decide si es oficial y nuevo según el contexto del watch. Modelos: variable `GEMINI_MODEL` (default `gemini-3.8-flash`) o `CLAUDE_MODEL` (default `claude-opus-5-5`). Probar la IA: `gh workflow run watch -f selftest=true`.
 - El workflow commitea `state.json` en cada cambio.
 
 ## Límites conocidos

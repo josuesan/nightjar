@@ -4,6 +4,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["DRY_RUN"] = "1"
 os.environ.pop("ANTHROPIC_API_KEY", None)
+os.environ.pop("GEMINI_API_KEY", None)
 
 import bot
 
@@ -80,3 +81,34 @@ def test_fetch_errors_alert_once(monkeypatch):
     for _ in range(5):
         bot.check_source(watch, "https://a", False)
     assert len(sent) == 1
+
+
+def test_news_needs_sale_word_not_just_tour():
+    assert not bot.is_candidate("Rawayana anuncia gira por Europa", "Rawayana", "https://news", True)
+    assert bot.is_candidate("Rawayana: precios de las entradas", "Rawayana", "https://news", True)
+
+
+def test_parse_verdict():
+    assert bot.parse_verdict('```json\n{"relevant": true, "urgent": false, "summary": "x"}\n```') == (True, False, "x")
+    assert bot.parse_verdict("nada") is None
+
+
+def test_gemini_path(monkeypatch):
+    class R:
+        status_code = 200
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": '{"relevant": false, "urgent": false, "summary": "rumor"}'}]}}]}
+    calls = []
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(bot.requests, "post", lambda url, **kw: calls.append((url, kw)) or R())
+    assert bot.llm_filter({"name": "Rawayana"}, "https://a", [{"text": "t", "link": ""}]) == (False, False, "rumor")
+    assert ":generateContent" in calls[0][0] and calls[0][1]["headers"]["x-goog-api-key"] == "k"
+
+
+def test_ai_failure_alerts_unfiltered(monkeypatch):
+    class R:
+        status_code = 429
+        text = "quota"
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(bot.requests, "post", lambda url, **kw: R())
+    assert bot.llm_filter({"name": "Rawayana"}, "https://a", [{"text": "t", "link": ""}]) == (True, False, None)

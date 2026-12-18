@@ -133,7 +133,7 @@
     },
     "https://news.google.com/rss/search?q=%22Rawayana%22+entradas+OR+boletos+OR+tickets+OR+preventa+OR+ticketera+OR+Banesco&hl=es-419&gl=VE&ceid=VE:es-419": {
      "baseline": true,
-     "errors": 0,
+     "errors": 1,
      "seen": [
       "835a1b634789",
       "7770d96f10f6",

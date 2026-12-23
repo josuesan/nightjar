@@ -3,7 +3,7 @@
  "watches": {
   "rawayana": {
    "context": "Al 10-dic-2026: dos shows anunciados por Concerts Music Venezuela (@concertsmusicve) en Caracas, Estadio Monumental Simón Bolívar, 2 y 3 de abril de 2027 (\"Es en casa\"). Todavía no hay ticketera, precios, fecha de venta ni enlace oficial. Precios filtrados y rumores (Ticketmundo, +58 Nation, prioridad Banesco, venta el 22-dic) NO son oficiales. El teléfono 0422-2612692 es un teaser real de la banda, no una estafa. Se rumora una preventa para clientes Banesco: no es oficial; si Banesco o la productora la confirman, es novedad importante y puede ser URGENTE.\nObjetivo de compra: entradas para cualquiera de los dos shows (2 o 3 de abril de 2027), presupuesto de 50$ a 200$ por entrada. Cantidad y fila sin definir.",
-   "last_alert": "2026-12-22 19:07 UTC",
+   "last_alert": "2026-12-23 22:18 UTC",
    "name": "Rawayana",
    "sources": {
     "https://dondeeselafter.com/rawayana-tour": {
@@ -133,7 +133,7 @@
     },
     "https://news.google.com/rss/search?q=%22Rawayana%22+entradas+OR+boletos+OR+tickets+OR+preventa+OR+ticketera+OR+Banesco&hl=es-419&gl=VE&ceid=VE:es-419": {
      "baseline": true,
-     "errors": 1,
+     "errors": 0,
      "seen": [
       "835a1b634789",
       "7770d96f10f6",
@@ -324,7 +324,28 @@
       "c79aa006f61b",
       "f216379f0049",
       "3137cb63d598",
-      "c676dce36350"
+      "c676dce36350",
+      "48156476040a",
+      "950d4c5fb176",
+      "159b3bb2570c",
+      "df378b6d8590",
+      "2f142746c275",
+      "c56e57b00b7e",
+      "2e4d90d1f82a",
+      "fa25204ca5e1",
+      "70e630113a2a",
+      "23de81e232de",
+      "42b5e97eebd3",
+      "00e9ffc6d34d",
+      "c15fdeadd835",
+      "b7930ba4a408",
+      "4b931c14a1d7",
+      "bd23e3938444",
+      "2af434645024",
+      "95da9e927ab1",
+      "a61562f75f9e",
+      "7d12f17621c8",
+      "e97bb2f8fa49"
      ]
     },
     "https://rawayana.com": {
